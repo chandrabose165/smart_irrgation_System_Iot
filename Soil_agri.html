@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriSmart Console</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #0b0f1a; color: #e2e8f0; font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(23, 32, 53, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.05); }
+        .pump-on { color: #10b981; animation: spin 2s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .btn-blue { background: #3b82f6 !important; box-shadow: 0 0 15px rgba(59, 130, 246, 0.4); }
+        .feed-box { max-height: 450px; overflow-y: auto; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+    <div class="max-w-5xl mx-auto">
+        <header class="flex justify-between items-center mb-10">
+            <h1 class="text-3xl font-bold italic text-blue-400">Agri<span class="text-white">Smart</span></h1>
+            <div id="status" class="text-[10px] font-bold text-emerald-400 glass px-4 py-2 rounded-full uppercase tracking-widest">Connected</div>
+        </header>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 text-center">
+            <div class="glass p-6 rounded-3xl"><p class="text-[10px] text-slate-400 mb-2">TEMP</p><h2 id="temp" class="text-2xl font-bold">--°C</h2></div>
+            <div class="glass p-6 rounded-3xl"><p class="text-[10px] text-slate-400 mb-2">HUMI</p><h2 id="humi" class="text-2xl font-bold">--%</h2></div>
+            <div class="glass p-6 rounded-3xl border-b-4 border-blue-500"><p class="text-[10px] text-slate-400 mb-2">SOIL 1</p><h2 id="s1" class="text-2xl font-bold">--%</h2></div>
+            <div class="glass p-6 rounded-3xl border-b-4 border-blue-500"><p class="text-[10px] text-slate-400 mb-2">SOIL 2</p><h2 id="s2" class="text-2xl font-bold">--%</h2></div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-6 mb-10">
+            <div class="glass p-8 rounded-[2rem] text-center">
+                <h3 class="text-[10px] font-bold mb-4 text-blue-400 uppercase tracking-widest">System Mode</h3>
+                <button onclick="setM('auto')" id="bA" class="w-full py-3 mb-2 rounded-xl border border-slate-700 font-bold text-xs uppercase">Auto</button>
+                <button onclick="setM('manual')" id="bM" class="w-full py-3 rounded-xl border border-slate-700 font-bold text-xs uppercase">Manual</button>
+            </div>
+            <div id="mPanel" class="glass p-8 rounded-[2rem] col-span-2 opacity-30 pointer-events-none transition-all duration-500">
+                <h3 class="text-[10px] font-bold mb-4 text-emerald-400 uppercase tracking-widest text-center">Manual Control</h3>
+                <div class="flex gap-4">
+                    <button onclick="tgP(1)" class="flex-1 p-6 rounded-3xl border border-slate-700 flex flex-col items-center gap-3"><i id="i1" class="fas fa-power-off text-2xl"></i><span class="text-[9px] font-bold uppercase">Pump 1</span></button>
+                    <button onclick="tgP(2)" class="flex-1 p-6 rounded-3xl border border-slate-700 flex flex-col items-center gap-3"><i id="i2" class="fas fa-power-off text-2xl"></i><span class="text-[9px] font-bold uppercase">Pump 2</span></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass p-8 rounded-[2rem]">
+            <h3 class="text-[10px] font-bold mb-6 text-slate-400 uppercase tracking-widest italic"><i class="fas fa-stream mr-2 text-blue-400"></i> Activity Feed</h3>
+            <div id="hFeed" class="feed-box space-y-3"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.17.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/9.17.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBtpmnAmojLdjC9YqcQMVFlRZ16zRBLZp4",
+            authDomain: "energy-pzem.firebaseapp.com",
+            databaseURL: "https://agri-monitoring-334aa-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "energy-pzem"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        let pm1 = false, pm2 = false;
+
+        onValue(ref(db, '/'), (s) => {
+            const d = s.val(); if(!d) return;
+            document.getElementById('temp').innerText = `${d.live.temp}°C`;
+            document.getElementById('humi').innerText = `${d.live.humi}%`;
+            document.getElementById('s1').innerText = `${d.live.s1}%`;
+            document.getElementById('s2').innerText = `${d.live.s2}%`;
+
+            const isA = d.control.mode === "auto";
+            document.getElementById('bA').className = isA ? "w-full py-3 mb-2 rounded-xl border font-bold text-xs btn-blue" : "w-full py-3 mb-2 rounded-xl border border-slate-700 font-bold text-xs";
+            document.getElementById('bM').className = !isA ? "w-full py-3 rounded-xl border font-bold text-xs btn-blue" : "w-full py-3 rounded-xl border border-slate-700 font-bold text-xs";
+            document.getElementById('mPanel').style.opacity = isA ? "0.3" : "1";
+            document.getElementById('mPanel').style.pointerEvents = isA ? "none" : "auto";
+
+            pm1 = d.control.p1_manual; pm2 = d.control.p2_manual;
+            document.getElementById('i1').className = d.live.p1_status ? "fas fa-sync-alt pump-on text-2xl" : "fas fa-power-off text-2xl text-slate-600";
+            document.getElementById('i2').className = d.live.p2_status ? "fas fa-sync-alt pump-on text-2xl" : "fas fa-power-off text-2xl text-slate-600";
+        });
+
+        onValue(query(ref(db, 'history'), limitToLast(12)), (s) => {
+            const h = s.val(); if(!h) return;
+            const f = document.getElementById('hFeed'); f.innerHTML = "";
+            Object.keys(h).reverse().forEach(k => {
+                const i = h[k];
+                const p1C = i.p1 === "ON" ? "text-emerald-400" : "text-red-400";
+                const p2C = i.p2 === "ON" ? "text-emerald-400" : "text-red-400";
+                f.innerHTML += `
+                    <div class="glass p-4 rounded-2xl flex items-center justify-between border-l-4 border-blue-500">
+                        <div class="flex items-center gap-4"><span class="font-mono text-blue-500 text-xs font-bold">${i.time}</span><span class="px-2 py-0.5 rounded text-[8px] font-bold bg-slate-800">${i.mode}</span></div>
+                        <div class="text-[10px] font-bold">Temp: ${i.temp}° | Humi: ${i.humi}% | Soil: ${i.s1}% / ${i.s2}%</div>
+                        <div class="flex gap-3 text-[9px] font-bold"><span class="${p1C}">P1:${i.p1}</span> <span class="${p2C}">P2:${i.p2}</span></div>
+                    </div>`;
+            });
+        });
+
+        window.setM = (m) => set(ref(db, 'control/mode'), m);
+        window.tgP = (n) => set(ref(db, `control/p${n}_manual`), n === 1 ? !pm1 : !pm2);
+    </script>
+</body>
+</html>
